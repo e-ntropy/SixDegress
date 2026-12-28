@@ -33,3 +33,10 @@ Thumbs.db
 
 ### Local uploaded files ###
 uploads/
+file-data/
+
+### Per-developer environment and generated local bootstrap ###
+.env
+.env.*
+!.env.example
+.local/

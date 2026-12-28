@@ -6,6 +6,8 @@ public interface UserLoginRepository {
 
     boolean existsByUserId(String userId);
 
+    boolean isActive(long id);
+
     UserLogin findActiveByUserId(String userId);
 
     void insert(UserLogin userLogin);

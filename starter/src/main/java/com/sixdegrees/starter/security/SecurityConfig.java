@@ -21,6 +21,9 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -37,6 +40,10 @@ public class SecurityConfig {
             RestAuthenticationEntryPoint authenticationEntryPoint,
             RestAccessDeniedHandler accessDeniedHandler
     ) throws Exception {
+        OrRequestMatcher streams = new OrRequestMatcher(
+                new AntPathRequestMatcher("/api/file/play/*", "GET"),
+                new AntPathRequestMatcher("/api/file/download/*", "GET"));
+        DefaultBearerTokenResolver bearer = new DefaultBearerTokenResolver();
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session ->
@@ -48,11 +55,13 @@ public class SecurityConfig {
                                 "/error",
                                 "/uploads/**"
                         ).permitAll()
+                        .requestMatchers(streams).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .oauth2ResourceServer(resourceServer -> resourceServer
+                        .bearerTokenResolver(request -> streams.matches(request) ? null : bearer.resolve(request))
                         .jwt(jwt -> {
                         })
                         .authenticationEntryPoint(authenticationEntryPoint)

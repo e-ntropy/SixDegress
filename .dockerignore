@@ -1,0 +1,11 @@
+**
+!pom.xml
+!*/pom.xml
+!*/src/**
+!lombok.config
+**/target/
+**/.env*
+**/.local/
+**/uploads/
+**/file-data/
+**/*.log

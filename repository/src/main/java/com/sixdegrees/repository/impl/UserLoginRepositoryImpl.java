@@ -24,6 +24,13 @@ public class UserLoginRepositoryImpl implements UserLoginRepository {
     }
 
     @Override
+    public boolean isActive(long id) {
+        return userLoginMapper.selectCount(Wrappers.<UserLogin>lambdaQuery()
+                .eq(UserLogin::getId, id)
+                .eq(UserLogin::getDeleted, UserLogin.ACTIVE)) > 0;
+    }
+
+    @Override
     public UserLogin findActiveByUserId(String userId) {
         return userLoginMapper.selectOne(
                 Wrappers.<UserLogin>lambdaQuery()

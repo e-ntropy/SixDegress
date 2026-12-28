@@ -1,35 +1,45 @@
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
+  tomcat:
+    max-swallow-size: 210MB
 
 spring:
+  config:
+    import: "optional:file:./.env[.properties]"
   application:
     name: six-degrees
   datasource:
-    url: "${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/six_degress?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&sslMode=DISABLED&allowPublicKeyRetrieval=true}"
+    url: "${MYSQL_URL:jdbc:mysql://127.0.0.1:${MYSQL_PORT:3306}/six_degress?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&sslMode=DISABLED&allowPublicKeyRetrieval=true}"
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: "${MYSQL_USERNAME:sixdegrees}"
-    # 仅用于本地开发的默认应用账号，生产环境请通过环境变量覆盖
-    password: "${MYSQL_PASSWORD:SixDegrees@Local2026}"
+    password: "${MYSQL_PASSWORD}"
+  flyway:
+    clean-disabled: true
+    baseline-on-migrate: false
   sql:
     init:
-      mode: always
-      schema-locations: classpath:schema.sql
+      mode: never
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 6MB
+      max-file-size: 200MB
+      max-request-size: 210MB
 
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
 
 app:
+  file:
+    access-ticket-secret: ${APP_FILE_ACCESS_TICKET_SECRET:}
+    access-ticket-ttl: ${APP_FILE_ACCESS_TICKET_TTL:30m}
+    storage-dir: ${APP_FILE_STORAGE_DIR:file-data}
+    max-size: ${APP_FILE_MAX_SIZE:200MB}
+    stale-upload-timeout: ${APP_FILE_STALE_TIMEOUT:10m}
   upload:
     # 上传图片的本地保存目录，可通过 APP_UPLOAD_DIR 覆盖
     dir: ${APP_UPLOAD_DIR:uploads}
   security:
     jwt:
-      # 至少 32 字节。生产环境请通过环境变量 APP_JWT_SECRET 覆盖
-      secret: ${APP_JWT_SECRET:six-degrees-local-dev-secret-change-me-2026-01}
+      secret: "${APP_JWT_SECRET}"
       expiration: 2h
       issuer: six-degrees

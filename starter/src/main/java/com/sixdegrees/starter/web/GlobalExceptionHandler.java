@@ -70,12 +70,20 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    @ResponseStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+    public Result<Map<String, Object>> handleUnsupportedType() {
+        return Result.error(ResultCode.UNSUPPORTED_MEDIA_TYPE, Collections.emptyMap());
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Result<Map<String, Object>> handleMaxUploadSize(MaxUploadSizeExceededException exception) {
+    public Result<Map<String, Object>> handleMaxUploadSize(MaxUploadSizeExceededException exception,
+                                                        javax.servlet.http.HttpServletRequest request) {
         return Result.error(
                 ResultCode.BAD_REQUEST,
-                "上传文件大小超出限制",
+                request.getRequestURI().endsWith("/api/file/uploadFile")
+                        ? "文件大小不能超过 200MB，无法上传" : "上传文件大小超出限制",
                 Collections.<String, Object>emptyMap()
         );
     }
