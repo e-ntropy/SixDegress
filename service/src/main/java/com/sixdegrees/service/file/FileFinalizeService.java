@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 import static com.sixdegrees.entity.file.FileBasic.*;
 
@@ -37,7 +38,6 @@ public class FileFinalizeService {
         this.storage = storage;
         this.executor = executor;
         this.timeout = timeout;
-        // A saturated pool may run on the committing thread; never reuse its completed transaction.
         independent = new TransactionTemplate(tx);
         independent.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -46,15 +46,25 @@ public class FileFinalizeService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                executor.execute(() -> {
-                    try {
-                        task.run();
-                    } catch (RuntimeException e) {
-                        log.error("文件后台任务异常: {}", e.getClass().getSimpleName());
-                    }
-                });
+                submit(task);
             }
         });
+    }
+
+    void submit(Runnable task) {
+        Runnable guarded = () -> {
+            try {
+                task.run();
+            } catch (RuntimeException e) {
+                log.error("文件后台任务异常: {}", e.getClass().getSimpleName());
+            }
+        };
+        try {
+            executor.execute(guarded);
+        } catch (RejectedExecutionException rejected) {
+            // Registration or deletion has already committed. Never discard the work.
+            guarded.run();
+        }
     }
 
     public void finish(long id, String key) {

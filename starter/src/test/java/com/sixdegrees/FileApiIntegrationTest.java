@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sixdegrees.repository.file.FileRepository;
 import com.sixdegrees.sdk.service.AuthService;
 import com.sixdegrees.sdk.service.FilePurchasePermission;
-import org.springframework.mock.web.MockHttpServletResponse;
 import com.sixdegrees.sdk.service.UserLoginService;
 import com.sixdegrees.service.file.FileFinalizeService;
 import com.sixdegrees.service.file.FileStorageService;
@@ -16,15 +15,23 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.nio.file.NoSuchFileException;
 import java.util.UUID;
+import java.util.concurrent.RejectedExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -217,6 +224,32 @@ class FileApiIntegrationTest {
         MockHttpServletRequestBuilder req = get(url);
         if (range != null) req.header("Range", range);
         return mvc.perform(req).andExpect(status().is(expected)).andReturn().getResponse();
+    }
+
+    @Test
+    void inlineFinalizationStartsAfterTheRegistrationConnectionIsReleased() throws Exception {
+        doAnswer(invocation -> {
+            // Only the upload worker needs a new database connection.
+            assertThat(TransactionSynchronizationManager.hasResource(db.getDataSource())).isFalse();
+            invocation.getArgument(0, Runnable.class).run();
+            return null;
+        }).doNothing().when(pool).execute(any(Runnable.class));
+        long id = media("inline.mp4", "0");
+        assertThat(files.find(id).getFileStatus()).isEqualTo(1);
+        stream(ticket("play", id, token, 200), null, 200);
+        call(remove(id), token, 200);
+    }
+
+    @Test
+    void rejectedDispatchCannotUndoCommittedUploadOrDelete() throws Exception {
+        doThrow(new RejectedExecutionException("queue full")).when(pool).execute(any(Runnable.class));
+        long id = media("queue.pdf", "0");
+        String key = files.find(id).getFileUrl();
+        stream(ticket("download", id, token, 200), null, 200);
+        call(remove(id), token, 200);
+        assertThat(files.find(id)).isNull();
+        assertThatThrownBy(() -> storage.requireContent(key))
+                .isInstanceOf(NoSuchFileException.class);
     }
 
     @Test

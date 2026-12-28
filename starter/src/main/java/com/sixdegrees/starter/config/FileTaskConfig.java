@@ -17,7 +17,7 @@ public class FileTaskConfig {
         pool.setCorePoolSize(2);
         pool.setMaxPoolSize(4);
         pool.setQueueCapacity(64);
-        pool.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        pool.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         pool.setWaitForTasksToCompleteOnShutdown(true);
         pool.setAwaitTerminationSeconds(20);
         return pool;

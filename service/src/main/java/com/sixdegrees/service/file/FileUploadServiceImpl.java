@@ -27,8 +27,9 @@ public class FileUploadServiceImpl implements FileUploadService {
         long actor = access.actor(account);
         if (request.getUserId() != actor) throw new ForbiddenException("userId 与当前登录用户不一致");
         FileStorageService.Staged staged = storage.stage(content, request.getFileName());
+        FileUploadResponse result;
         try {
-            return catalog.register(FileMetadata.fields(actor, request), staged);
+            result = catalog.register(FileMetadata.fields(actor, request), staged);
         } catch (RuntimeException failure) {
             tasks.remove(staged.getKey());
             if (failure instanceof DuplicateKeyException) {
@@ -36,5 +37,10 @@ public class FileUploadServiceImpl implements FileUploadService {
             }
             throw failure;
         }
+
+        // The transactional proxy has committed AND released its connection. A saturated
+        // worker can now acquire a connection even when it runs on this request thread.
+        tasks.submit(() -> tasks.finish(result.getFileId(), staged.getKey()));
+        return result;
     }
 }

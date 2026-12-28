@@ -86,9 +86,19 @@ DEV_PORT=15173
 
 **已有数据不要直接重建或导入设计稿。** 先备份数据库、头像和私有文件。启动前确定目标库名、端口与磁盘路径。Flyway 默认拒绝给有业务表且没有迁移历史的库自动打基线。
 
-1. 先用数据库副本验证，核对六张表的列、索引、外键和状态含义是否与 [V1](../starter/src/main/resources/db/migration/V1__initial_schema.sql) 一致。仅有账号表或结构不匹配的库需要单独补齐差异，不能标记成 V1。
+1. 先用数据库副本验证，核对六张表的列、索引、外键和状态含义是否与 [V1](../starter/src/main/resources/db/migration/V1__initial_schema.sql) 一致。如果是原 main 的双表库，按下方专门步骤操作。其他不匹配的库先核对差异，不能直接标记成 V1。
 2. 仅当原库已完整符合 V1 且无历史表时，首次以原生 Java 启动，在上述 JAR 命令末尾追加 `--spring.flyway.baseline-on-migrate=true --spring.flyway.baseline-version=1`。这一步会写入版本记录并跳过 V1。确认迁移成功后，后续使用普通启动命令。
 3. 已有 Flyway 历史表时直接按正常方式启动。迁移报错先确认是否连接了正确的库，切勿手工删除历史记录或修改校验和。
+
+### 从原 main 双表库升级
+
+适用于仅含 `tb_user_login`、`tb_user_info` 且两表与 V1 定义一致、没有迁移历史的库。在完成备份并核对结构后，对副本执行一次以下命令。请先停掉使用同一库的其他后端实例，并确认本机 `.env` 指向该副本。
+
+```sh
+java -jar starter/target/six-degrees-starter-0.0.1-SNAPSHOT.jar --spring.flyway.baseline-on-migrate=true --spring.flyway.baseline-version=0
+```
+
+基线版本必须是 **0**，这样 Flyway 会执行 V1，通过 `CREATE TABLE IF NOT EXISTS` 保留两张原表并新增好友和文件四张表。核对原有账号、资料、六张业务表和版本历史后，后续正常启动。不要把自动基线配置写入共用配置文件。
 
 Spring Boot 2.7.18 管理的 Flyway 8.5.13 在 MySQL 8.4 上会发出版本兼容提醒。已在 MySQL 8.4.13 上验证空库迁移、再次启动的版本校验和应用读写。后续迁移仍需用真实 MySQL 验证，H2 只覆盖业务测试。
 

@@ -42,7 +42,6 @@ public class FileCatalog implements FileManagementService {
         basic.setFileUrl(staged.getKey());
         files.insert(basic, info);
         long id = basic.getFileId();
-        tasks.afterCommit(() -> tasks.finish(id, staged.getKey()));
         return new FileUploadResponse(id, info.getFileName(), PENDING, files.find(id).getCreateTime());
     }
 
