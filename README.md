@@ -1,5 +1,32 @@
 # Six Degrees
 
+## 协作开发快速开始
+
+使用 Node.js 24、Git 和运行中的 Docker Compose v2+。前后端都检出 `dev/entropy`，在同一父目录执行下列命令。Windows 如果拦截 npm 脚本，改用 `npm.cmd`。
+
+```sh
+git clone -b dev/entropy https://github.com/e-ntropy/SixDegress.git
+git clone -b dev/entropy https://github.com/e-ntropy/six-degress-frontend.git
+cd SixDegress
+node scripts/init-dev.mjs
+docker compose up -d --build
+docker compose logs -f api
+```
+
+看到 `Started SixDegreesApplication` 后用 Ctrl+C 退出日志，容器会继续运行。
+
+```sh
+cd ../six-degress-frontend
+npm ci
+npm run dev
+```
+
+打开 [注册页](http://127.0.0.1:5173/register)。另开终端在前端仓库执行 `npm run smoke` 可验证注册、登录、个人中心和私有文件读写，会留下一个本地测试账号、个人资料与删除快照。
+
+**已有数据库的同事先读[旧库接入说明](docs/development.md#已有库)**。全新环境由 Flyway 建表，请勿手动导入设计稿。端口配置、原生 MySQL、IDE 调试和升级步骤见[团队开发指南](docs/development.md)。
+
+## 项目结构
+
 基于 **Java 8 + Spring Boot 2.7.18** 的多模块项目，依赖方向为：
 
 ```text
@@ -8,7 +35,7 @@ starter ──▶ web ──▶ service ──▶ repository ──▶ mapper �
                └──────────┴──▶ sdk
 ```
 
-当前实现账号认证、个人资料和[文件管理一期](docs/file-mvp.md)。
+当前实现账号认证、个人资料和[文件管理、播放与下载](docs/file-mvp.md)。
 
 - `entity` 包含用户实体及文件数据模型
 - `mapper` 通过 MyBatis-Plus `BaseMapper` 访问 `tb_user_login`
@@ -24,7 +51,7 @@ starter ──▶ web ──▶ service ──▶ repository ──▶ mapper �
 
 | 模块 | 职责 | 主要依赖 |
 | --- | --- | --- |
-| `starter` | 启动类、`application.yml`、`schema.sql`、Spring Security、JWT、全局异常处理、启动地址打印 | `web`、`sdk`、MySQL 驱动（测试使用 H2） |
+| `starter` | 启动类、`application.yml`、`db/migration/V1__initial_schema.sql`、Spring Security、JWT、全局异常处理、启动地址打印 | `web`、`sdk`、MySQL 驱动（测试使用 H2） |
 | `web` | REST Controller：`AuthController` | `service`、`sdk`、Spring Web/Validation |
 | `service` | `UserLoginServiceImpl`、`UserLoginDetailsService` | `repository`、`entity`、`sdk`、Spring Security Core/Crypto |
 | `repository` | Repository 接口与实现类：`UserLoginRepository`、`UserLoginRepositoryImpl` | `mapper`、`entity`、Spring Context |
@@ -49,7 +76,7 @@ starter ──▶ web ──▶ service ──▶ repository ──▶ mapper �
 - `UserLoginRepositoryImpl` 使用 `Wrappers.lambdaQuery()` 按 `user_id` 和 `deleted` 构造查询条件
 - 启动类上的 `@MapperScan("com.sixdegrees.mapper")` 负责扫描 Mapper 接口
 
-`starter/src/main/resources/schema.sql` 会在应用启动时初始化 `tb_user_login` 表：
+[V1 迁移](starter/src/main/resources/db/migration/V1__initial_schema.sql) 会在应用启动时初始化 `tb_user_login` 表：
 
 ```sql
 CREATE TABLE IF NOT EXISTS tb_user_login (
@@ -235,9 +262,7 @@ Invoke-RestMethod -Uri "http://localhost:8080/api/auth/me" -Headers $headers
 
 ## 环境要求
 
-- JDK 8（项目以 Java 8 编译和运行）
-- MySQL 8.x，默认连接本机 `127.0.0.1:3306`，数据库名 `six_degress`
-- 无需预装 Maven：项目自带 Maven Wrapper（首次运行会下载 Maven 3.10.2）
+容器方式只需 Docker Compose、Git 和 Node.js 24。直接运行 Java 时推荐 JDK 17，源码目标版本为 Java 8。Maven Wrapper 与容器构建统一使用 Maven 3.9.9。
 
 ## Lombok
 
@@ -260,96 +285,9 @@ IntelliJ IDEA 使用要求：
 2. 在 `Settings → Build, Execution, Deployment → Compiler → Annotation Processors` 中启用 **Enable annotation processing**
 3. 执行 **Maven → Reload All Maven Projects**
 
-## 快速开始
+## 本地配置
 
-启动前请确保本地 MySQL 已启动，并且已经创建 `six_degress` 数据库和应用账号，具体配置见 [本地 MySQL 配置](#本地-mysql-配置)。
-
-```powershell
-# 编译、测试并打包
-.\mvnw.cmd clean package
-
-# 启动应用，默认端口 8080
-java -jar .\starter\target\six-degrees-starter-0.0.1-SNAPSHOT.jar
-```
-
-也可以把根目录的 `pom.xml` 导入 IDE，然后运行 `starter` 模块中的 `com.sixdegrees.SixDegreesApplication`。
-
-启动成功后，控制台会打印：
-
-```text
-Service URL  : http://localhost:8080
-```
-
-### 本地 MySQL 配置
-
-默认数据源配置在 `starter/src/main/resources/application.yml` 中：
-
-- 地址：`127.0.0.1:3306`
-- 数据库：`six_degress`
-- 默认应用账号：`sixdegrees`
-- 默认应用密码：`SixDegrees@Local2026`
-- 驱动：`com.mysql.cj.jdbc.Driver`
-- 建表脚本：`starter/src/main/resources/schema.sql`
-
-以上默认值只用于本地开发，生产环境必须通过环境变量覆盖。
-
-首次使用本机 MySQL 时，需要先创建数据库和应用账号：
-
-```sql
-CREATE DATABASE IF NOT EXISTS six_degress
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_0900_ai_ci;
-
-CREATE USER IF NOT EXISTS 'sixdegrees'@'localhost'
-  IDENTIFIED BY 'SixDegrees@Local2026';
-CREATE USER IF NOT EXISTS 'sixdegrees'@'127.0.0.1'
-  IDENTIFIED BY 'SixDegrees@Local2026';
-
-GRANT ALL PRIVILEGES ON six_degress.* TO 'sixdegrees'@'localhost';
-GRANT ALL PRIVILEGES ON six_degress.* TO 'sixdegrees'@'127.0.0.1';
-FLUSH PRIVILEGES;
-```
-
-应用启动时自动执行 `schema.sql` 创建 `tb_user_login`。该表已存在时不会重复创建。
-
-可以通过环境变量覆盖连接：
-
-```powershell
-$env:MYSQL_URL = "jdbc:mysql://127.0.0.1:3306/six_degress?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&sslMode=DISABLED&allowPublicKeyRetrieval=true"
-$env:MYSQL_USERNAME = "sixdegrees"
-$env:MYSQL_PASSWORD = "ReplaceWithLocalDbPassword"
-
-java -jar .\starter\target\six-degrees-starter-0.0.1-SNAPSHOT.jar
-```
-
-自动化测试启用 `test` profile，使用 H2 内存数据库，不依赖本地 MySQL。
-
-## 自定义配置
-
-```powershell
-# JWT 密钥至少 32 字节，生产环境必须覆盖
-$env:APP_JWT_SECRET = "replace-with-a-random-secret-of-at-least-32-bytes"
-
-java -jar .\starter\target\six-degrees-starter-0.0.1-SNAPSHOT.jar
-```
-
-`application.yml` 中的 JWT 配置：
-
-```yaml
-app:
-  security:
-    jwt:
-      secret: ${APP_JWT_SECRET:...}
-      expiration: 2h
-      issuer: six-degrees
-```
-
-| 配置项 | 说明 |
-| --- | --- |
-| `APP_JWT_SECRET` | HS256 密钥，至少 32 字节 |
-| `MYSQL_URL` | JDBC 连接地址 |
-| `MYSQL_USERNAME` | 数据库用户名 |
-| `MYSQL_PASSWORD` | 数据库密码 |
+后端仓库根目录的 `.env` 由 `node scripts/init-dev.mjs` 生成，仅限本机。容器启动和在根目录运行 JAR 均可读取配置。配置项、数据库端口及持久化路径见[团队开发指南](docs/development.md)。
 
 ## 目录结构
 
@@ -409,7 +347,7 @@ SixDegress/
    │     └─ web/GlobalExceptionHandler.java
    ├─ src/main/resources/
    │  ├─ application.yml
-   │  └─ schema.sql
+   │  └─ db/migration/V1__initial_schema.sql
    └─ src/test/
       ├─ java/com/sixdegrees/UserLoginApiIntegrationTest.java
       └─ resources/
@@ -437,7 +375,7 @@ SixDegress/
 
 ## 文档
 
-- 完整初始化 SQL：[docs/database-init.sql](docs/database-init.sql)
+- 完整设计 SQL（仅供参考）：[docs/database-init.sql](docs/database-init.sql)
 - ER 图：[docs/er-diagram.md](docs/er-diagram.md)
 - 完整接口文档：[docs/api.md](docs/api.md)
 - 前端改造方案：[docs/frontend-refactor-plan.md](docs/frontend-refactor-plan.md)
@@ -448,7 +386,7 @@ SixDegress/
 ## 安全与生产建议
 
 - 使用足够长的随机 `APP_JWT_SECRET`
-- 不要使用仓库中的本地数据库默认密码
+- 生产环境单独配置数据库凭据及两套随机密钥，勿复用本地配置
 - 使用 HTTPS；如有跨域前端，按实际域名配置 CORS 白名单
 - 当前 JWT 没有刷新、撤销或主动注销机制
 - 文件中心支持上传、搜索、编辑、删除、在线播放和原生下载。见[访问票据与部署](docs/file-mvp.md)。购买权限保留服务接口，交易、评论和标签管理尚未接入。

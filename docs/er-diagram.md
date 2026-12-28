@@ -251,4 +251,4 @@ update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ## 当前项目中的使用位置
 
 - 本 SQL 文件：[docs/database-init.sql](database-init.sql)
-- [运行脚本](../starter/src/main/resources/schema.sql) 初始化用户登录、资料、好友关系和三张文件表。好友关系用于只读可见性判断。文件记录物理删除，删除快照单独保留。
+- [运行脚本](../starter/src/main/resources/db/migration/V1__initial_schema.sql) 初始化用户登录、资料、好友关系和三张文件表。好友关系用于只读可见性判断。文件记录物理删除，删除快照单独保留。

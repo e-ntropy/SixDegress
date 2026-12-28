@@ -27,7 +27,7 @@
 | --- | --- | --- |
 | `APP_FILE_ACCESS_TICKET_TTL` | 30m | 播放和下载票据的有效期 |
 | `APP_FILE_ACCESS_TICKET_SECRET` | 启动时随机 | 独立于登录令牌的签名密钥，生产环境需配置至少 32 字节的随机密钥 |
-| `APP_JWT_SECRET` | 本地开发默认密钥 | JWT 签名密钥，至少 32 字节，生产环境必须覆盖 |
+| `APP_JWT_SECRET` | 必填 | JWT 签名密钥，至少 32 字节，由本地初始化脚本生成 |
 | `APP_UPLOAD_DIR` | `uploads` | 上传图片的本地保存目录 |
 
 ## 2. 通用约定

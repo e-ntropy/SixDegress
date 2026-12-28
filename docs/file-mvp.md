@@ -56,8 +56,8 @@ GET 直接使用返回链接。每次请求都验证票据的用途、文件和�
 
 ## 部署与验证
 
-- 应用启动使用 [schema.sql](../starter/src/main/resources/schema.sql)。在已有账号库上新增好友关系与文件三表，不创建交易、评论或标签表。已有旧文件表时先核对旧 deleted 标记，归档或迁移旧记录，不能把旧逻辑删除行当成可见文件。CREATE TABLE IF NOT EXISTS 不会自动迁移存量表。
-- 应用账号需要文件表读写权限，删除权限仅需 tb_file_basic 和 tb_file_info。快照表需插入权限，好友及已部署引用表需读权限。保留文件外键。
+- 应用启动使用 [Flyway V1](../starter/src/main/resources/db/migration/V1__initial_schema.sql)。在已有账号库上新增好友关系与文件三表，不创建交易、评论或标签表。已有旧文件表时先核对旧 deleted 标记，归档或迁移旧记录，不能把旧逻辑删除行当成可见文件。CREATE TABLE IF NOT EXISTS 不会自动迁移存量表。
+- 迁移权限见[团队开发指南](development.md)。应用账号需要文件表读写权限，删除权限仅需 tb_file_basic 和 tb_file_info。快照表需插入权限，好友及已部署引用表需读权限。保留文件外键。
 - 本地磁盘仅适用于单实例。APP_FILE_STORAGE_DIR 默认 file-data，必须与公开头像目录隔离。APP_FILE_MAX_SIZE 可调低业务上限。APP_FILE_STALE_TIMEOUT 默认为 10m。反向代理须允许 210 MB 请求体并转发 DELETE JSON。头像仍在读取字节前单独限制 5 MB。
 - 删除清理失败可根据 tb_file_delete 核对快照并重试。当前无自动清理已删除文件快照的策略。部署到多实例前需要共享存储与跨实例任务协调。
 - `mvn test` 包含 FileApiIntegrationTest。H2 测试阻塞执行队列以稳定复现竞态，真实异步链路使用 Vite、MySQL 和两个浏览器会话验证。测试覆盖非法参数、权限、状态回收、重复上传、删除重传、保留快照和引用回滚。
