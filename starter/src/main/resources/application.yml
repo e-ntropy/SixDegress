@@ -1,5 +1,7 @@
 server:
   port: 8080
+  tomcat:
+    max-swallow-size: 210MB
 
 spring:
   application:
@@ -16,14 +18,18 @@ spring:
       schema-locations: classpath:schema.sql
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 6MB
+      max-file-size: 200MB
+      max-request-size: 210MB
 
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
 
 app:
+  file:
+    storage-dir: ${APP_FILE_STORAGE_DIR:file-data}
+    max-size: ${APP_FILE_MAX_SIZE:200MB}
+    stale-upload-timeout: ${APP_FILE_STALE_TIMEOUT:10m}
   upload:
     # 上传图片的本地保存目录，可通过 APP_UPLOAD_DIR 覆盖
     dir: ${APP_UPLOAD_DIR:uploads}

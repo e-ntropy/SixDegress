@@ -3,7 +3,7 @@
 -- 适用数据库：MySQL 8.x（本地验证版本 8.4.13）
 -- 说明：
 --   1. 本脚本包含用户、文件、交易、评论、标签五个模块的 11 张表。
---   2. 当前 Java 运行代码只接入 tb_user_login，starter 的 schema.sql 也只初始化该表。
+--   2. 运行脚本包含登录、资料、好友关系和三张文件表。
 --   3. 所有表统一包含 create_time、update_time 时间字段。
 --   4. 表结构、字段类型和索引用法在 docs/er-diagram.md 中说明。
 -- ============================================================
@@ -66,16 +66,15 @@ CREATE TABLE IF NOT EXISTS tb_user_friend (
 CREATE TABLE IF NOT EXISTS tb_file_basic (
     file_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键ID',
     file_url VARCHAR(512) NOT NULL COMMENT '文件实际保存的地址',
-    file_status TINYINT NOT NULL DEFAULT 0 COMMENT '文件状态：0-上传中，1-上传完成',
+    file_status TINYINT NOT NULL DEFAULT 0 COMMENT '文件状态：0-上传中，1-上传完成，2-上传失败',
     file_size BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '文件大小（字节）',
     file_hash VARCHAR(64) NOT NULL COMMENT '文件哈希，防止重复上传',
-    deleted TINYINT NOT NULL DEFAULT 1 COMMENT '是否删除：0-删除，1-未删除',
     create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '更新时间',
     PRIMARY KEY (file_id),
     UNIQUE KEY uk_tb_file_basic_file_hash (file_hash),
-    KEY idx_tb_file_basic_file_status (file_status),
-    KEY idx_tb_file_basic_deleted (deleted)
+    KEY idx_tb_file_basic_status_time (file_status, update_time),
+    KEY idx_tb_file_basic_newest (create_time, file_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   COMMENT='文件基础信息表';
 

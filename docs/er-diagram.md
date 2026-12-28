@@ -8,7 +8,7 @@
 - 图示范围：初始化 SQL 中的 11 张表
 - 所有表均包含 `create_time`、`update_time` 时间字段
 
-![Six Degrees 数据库 ER 图](er-diagram.png)
+以下 Mermaid 图与文件一期表结构同步。原 [PNG](er-diagram.png) 和 SVG 为早期版本。
 
 > 图中 `tb_file_delete` 是文件删除快照表，不对 `tb_file_basic` 建外键，因此没有关系连线；说明见下文“无外键的文件删除快照表”。
 
@@ -51,10 +51,9 @@ erDiagram
     tb_file_basic {
         BIGINT file_id PK "主键"
         VARCHAR file_url "文件地址"
-        TINYINT file_status "0上传中 1完成"
+        TINYINT file_status "0上传中 1完成 2失败"
         BIGINT file_size "文件大小"
         VARCHAR file_hash UK "文件哈希"
-        TINYINT deleted "0删除 1未删除"
         DATETIME create_time "创建时间"
         DATETIME update_time "更新时间"
     }
@@ -252,5 +251,4 @@ update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ## 当前项目中的使用位置
 
 - 本 SQL 文件：[docs/database-init.sql](database-init.sql)
-- 当前 Java 运行代码只接入了 `tb_user_login`，`starter/src/main/resources/schema.sql` 目前只初始化该表。
-- 本次新表尚未接入 Java 实体、Mapper、Service 和 Controller，运行项目前需要先执行本初始化脚本。
+- [运行脚本](../starter/src/main/resources/schema.sql) 初始化用户登录、资料、好友关系和三张文件表。好友关系用于只读可见性判断。文件记录物理删除，删除快照单独保留。

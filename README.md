@@ -8,19 +8,19 @@ starter ──▶ web ──▶ service ──▶ repository ──▶ mapper �
                └──────────┴──▶ sdk
 ```
 
-当前项目围绕 `tb_user_login` 实现用户注册、登录和当前登录用户查询：
+当前实现账号认证、个人资料和[文件管理一期](docs/file-mvp.md)。
 
-- `entity` 只保留实体类 `UserLogin`
+- `entity` 包含用户实体及文件数据模型
 - `mapper` 通过 MyBatis-Plus `BaseMapper` 访问 `tb_user_login`
 - `repository` 封装对 Mapper 的操作，提供 Repository 接口和实现类
 - `sdk` 提供 DTO、请求/响应模型、服务接口、统一响应 `Result<T>` 和异常
 - `service` 实现用户注册、用户查询和 Spring Security `UserDetailsService`
-- `web` 只保留 `AuthController`
+- `web` 通过 `AuthController`、`UserInfoController`、`FileController` 对外提供 REST 接口
 - `starter` 负责启动、MySQL、Spring Security、JWT 和全局异常处理
 - 所有登录用户权限相同，不区分管理员和普通用户
 - 已引入 Lombok 简化实体、DTO、请求对象和构造器注入代码
 
-## 模块职责
+## 模块职责（以账号模块为例）
 
 | 模块 | 职责 | 主要依赖 |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS tb_user_login (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 ```
 
-完整 10 张新表的初始化脚本位于 [docs/database-init.sql](docs/database-init.sql)，实体关系图位于 [docs/er-diagram.md](docs/er-diagram.md)。目前 Java 代码只接入了 `tb_user_login`，其余表尚未生成实体和接口。
+运行时初始化登录、资料、好友关系、文件基础信息、文件详情和删除快照六张表。完整设计共 11 张表，见 [SQL](docs/database-init.sql) 与 [ER 图](docs/er-diagram.md)。
 
 ## 认证设计
 
@@ -428,7 +428,7 @@ SixDegress/
 - `service` 模块（8 个单元测试）
   - `UserLoginServiceTest`：注册、密码加密、重复用户、参数校验、用户查询
   - `UserLoginDetailsServiceTest`：未分配角色的用户映射和不存在用户处理
-- `starter` 模块（3 个集成测试）：`UserLoginApiIntegrationTest`
+- `starter` 模块覆盖 `UserLoginApiIntegrationTest`、`UserInfoApiIntegrationTest` 和 `FileApiIntegrationTest`
   - 未认证请求和非法 Token 返回 `401`
   - 注册 / 登录 / `/api/auth/me`
   - 重复注册返回 `409`
@@ -451,4 +451,4 @@ SixDegress/
 - 不要使用仓库中的本地数据库默认密码
 - 使用 HTTPS；如有跨域前端，按实际域名配置 CORS 白名单
 - 当前 JWT 没有刷新、撤销或主动注销机制
-- 当前版本未实现用户资料、文件、交易、评论和标签业务接口，相关表结构已在 docs 中定义
+- 文件一期仅包含上传、搜索、编辑、删除。当前未实现播放、下载、交易、评论和标签管理。

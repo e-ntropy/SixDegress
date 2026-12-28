@@ -14,6 +14,7 @@ public enum ResultCode {
     NOT_FOUND(404, "资源不存在"),
     METHOD_NOT_ALLOWED(405, "请求方法不支持"),
     CONFLICT(409, "数据冲突"),
+    UNSUPPORTED_MEDIA_TYPE(415, "不支持的媒体类型"),
     INTERNAL_ERROR(500, "服务器内部错误");
 
     private final int code;

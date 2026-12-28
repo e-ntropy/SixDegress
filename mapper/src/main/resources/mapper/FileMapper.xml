@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.sixdegrees.mapper.FileMapper">
+    <sql id="metadata">
+        SELECT b.file_id, b.file_size, b.file_status, b.create_time,
+               i.file_name, i.description, i.owner_id, i.permission, i.file_price,
+               i.file_view, i.file_download, i.update_time
+        FROM tb_file_basic b JOIN tb_file_info i ON i.file_id = b.file_id
+    </sql>
+
+    <select id="details" resultType="com.sixdegrees.entity.file.FileRecord">
+        <include refid="metadata"/>
+        WHERE b.file_id = #{id}
+    </select>
+
+    <!-- Restrict visibility before sorting and paging. An owner filter alone never grants access. -->
+    <sql id="visible">
+        b.file_status = 1 AND (
+            i.owner_id = #{viewerId} OR i.permission = 0 OR
+            (i.permission = 1 AND EXISTS (
+                SELECT 1 FROM tb_user_friend f
+                WHERE (f.user_id = #{viewerId} AND f.friend_id = i.owner_id)
+                   OR (f.friend_id = #{viewerId} AND f.user_id = i.owner_id)
+            ))
+        )
+    </sql>
+
+    <select id="search" resultType="com.sixdegrees.entity.file.FileRecord">
+        <include refid="metadata"/>
+        <where>
+            <choose>
+                <when test="mine">
+                    i.owner_id = #{viewerId}
+                    <if test="fileStatus != null">AND b.file_status = #{fileStatus}</if>
+                </when>
+                <otherwise>
+                    <include refid="visible"/>
+                    <if test="ownerId != null">AND i.owner_id = #{ownerId}</if>
+                </otherwise>
+            </choose>
+            <if test="keyword != null">
+                AND (LOCATE(#{keyword}, i.file_name) > 0 OR LOCATE(#{keyword}, i.description) > 0)
+            </if>
+            <if test="permission != null">AND i.permission = #{permission}</if>
+            <if test="minPrice != null">AND i.file_price >= #{minPrice}</if>
+            <if test="maxPrice != null">AND i.file_price &lt;= #{maxPrice}</if>
+        </where>
+        ORDER BY b.create_time DESC, b.file_id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>

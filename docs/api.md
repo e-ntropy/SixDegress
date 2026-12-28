@@ -1,12 +1,12 @@
 # Six Degrees 接口文档
 
-本文档根据当前仓库代码整理，覆盖后端已经实现的全部业务接口，包括认证接口和用户信息接口。
+本文档根据当前仓库代码整理，覆盖后端已经实现的全部业务接口，包括认证、用户信息和[文件管理一期](file-mvp.md)。
 
 - 技术栈：Java 8 / Spring Boot 2.7.18 / Spring Security + JWT
 - 默认服务地址：`http://localhost:8080`
 - 接口前缀：`/api`
 - 鉴权方式：无状态 JWT，请求头 `Authorization: Bearer <token>`
-- 相关数据表：`tb_user_login`（登录账号）、`tb_user_info`（用户资料）
+- 相关数据表：`tb_user_login`（登录账号）、`tb_user_info`（用户资料）、`tb_user_friend` 和三张文件表
 - 接口实现：[AuthController.java](../web/src/main/java/com/sixdegrees/web/controller/AuthController.java)、[UserInfoController.java](../web/src/main/java/com/sixdegrees/web/controller/UserInfoController.java)
 
 ## 1. 基本信息
@@ -15,7 +15,7 @@
 | --- | --- |
 | 服务地址 | `http://localhost:8080`（`server.port` 默认 `8080`） |
 | 接口前缀 | `/api` |
-| 数据格式 | 请求/响应使用 JSON；头像上传使用 `multipart/form-data` |
+| 数据格式 | 请求/响应使用 JSON；头像与文件上传使用 `multipart/form-data` |
 | 字符编码 | UTF-8 |
 | 身份认证 | JWT Bearer Token（HS256） |
 | JWT 默认有效期 | 2 小时（`expiresIn = 7200`，单位秒） |
@@ -133,6 +133,10 @@ Authorization: Bearer <token>
 | `POST` | `/api/user-info/changeLoginPassword` | 需登录 | `application/json` | 修改当前用户登录密码 |
 | `POST` | `/api/user-info/editUserInfo` | 需登录 | `application/json` | 新建或编辑当前用户资料 |
 | `POST` | `/api/user-info/editUserProfile` | 需登录 | `multipart/form-data` | 上传或更新当前用户头像 |
+| `POST` | `/api/file/uploadFile` | 登录本人 | multipart | 单文件上传，先返回上传中 |
+| `POST` | `/api/file/searchFile` | 需登录 | JSON 可空 | 可见范围内分页检索 |
+| `POST` | `/api/file/editFileInfo` | 所有者 | JSON | 全量修改已完成文件的元数据 |
+| `DELETE` | `/api/file/deleteFile` | 所有者 | JSON | 留存快照后删除 |
 | `GET` | `/uploads/**` | 公开 | - | 访问已上传的图片等静态文件 |
 
 ## 4. 认证接口
@@ -547,7 +551,7 @@ Authorization: Bearer <token>
 
 - 请求参数里的数字 `userId` 必须与当前 Token 对应用户的主键一致，否则返回 `403`。
 - 支持的图片格式：JPEG、PNG、GIF、WEBP；服务端会同时校验 MIME 类型和文件头（魔数），不符合时返回 `400`。
-- 文件大小限制：单文件最大 `5MB`，整个 multipart 请求最大 `6MB`（`spring.servlet.multipart.max-file-size` / `max-request-size`）。
+- 头像读取前显式限制为 5 MB。通用文件接口为 200 MB，整个 multipart 请求上限为 210 MB。
 - 图片保存到 `{app.upload.dir}/avatars/`（默认 `uploads/avatars/`），文件名为去掉连字符的 UUID 加扩展名（`jpg`、`png`、`gif`、`webp`）。
 - 返回的 `userProfile` 是**相对路径**，格式为 `/uploads/avatars/<文件名>`，前端展示时需要拼接后端地址或通过代理访问。
 - 当前用户没有 `tb_user_info` 记录时，会先创建默认资料再写入头像：`userName` 为数字 `userId` 的字符串形式、`userGender = 2`（神秘性别）、`userSignature = 伟大无需多言`、`money = 0`。
@@ -593,7 +597,7 @@ Authorization: Bearer <token>
 | `图片文件不能为空` | 上传的 `image` 内容为 0 字节 |
 | `仅支持 JPEG、PNG、GIF、WEBP 格式的图片` | `image` 的 `Content-Type` 不在白名单内或缺失 |
 | `图片文件内容与格式不匹配` | 文件内容与声明的图片格式不符（文件头校验失败） |
-| `上传文件大小超出限制` | 单文件超过 5MB 或整个请求超过 6MB |
+| `图片文件大小不能超过 5MB` | 单个头像超过 5 MB |
 
 错误响应示例：
 
@@ -683,6 +687,10 @@ Query 参数：
 ```
 
 未认证或 Token 无效：HTTP `401`，响应同 4.3。
+
+### 5.5 文件管理
+
+四个文件接口的参数、权限、返回值和部署说明见 [文件管理一期](file-mvp.md)。
 
 ## 6. 静态资源访问
 
@@ -974,7 +982,7 @@ async function changePassword(userId, newPassword, token) {
 ## 10. 实现说明与已知限制
 
 - `getUserInfo` 在资料记录不存在时会自动创建默认资料，因此该 GET 请求可能产生一次数据写入。
-- 当前没有修改 `money` 的接口，也没有交易、评论、标签、文件等其他业务接口；相关表结构见 `docs/database-init.sql`，但尚未暴露 API。
+- 当前没有修改 `money` 的接口，也没有交易、评论、标签管理接口；相关表结构见 `docs/database-init.sql`，但尚未暴露 API。
 - 没有角色和管理员权限区分，所有登录用户权限相同。
 - 没有退出登录、刷新 Token 或撤销 Token 的服务端接口；退出登录只需前端清除本地 Token。
 - 修改密码不会使旧 JWT 立即失效，旧 Token 在过期前仍可通过签名校验。
