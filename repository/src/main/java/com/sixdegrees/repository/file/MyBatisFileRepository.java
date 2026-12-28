@@ -19,6 +19,7 @@ public class MyBatisFileRepository implements FileRepository {
     public FileBasic find(long id) { return mapper.find(id); }
     public FileBasic findHash(String hash) { return mapper.findHash(hash); }
     public FileBasic lock(long id) { return mapper.lock(id); }
+    public FileAccessRecord access(long id, long viewerId) { return mapper.access(id, viewerId); }
     public FileRecord details(long id) { return mapper.details(id); }
     public List<FileRecord> search(FileFilter filter) { return mapper.search(filter); }
     public List<FileBasic> stale(Instant before) { return mapper.stale(before); }

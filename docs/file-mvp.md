@@ -1,10 +1,10 @@
-# 文件管理一期
+# 文件管理、播放与下载
 
-本期仅开放四个接口。页面使用 JWT 调用 REST 接口，不接触文件系统。价格只作为元数据，不产生交易。未开放文件内容的访问地址。
+文件管理和票据申请使用登录 JWT。原生播放器与下载器通过独立的短期票据读取文件。
 
 ## 使用方式
 
-所有请求带 `Authorization: Bearer <token>`，成功响应仍为 `Result<T>`。登录返回的 `user.id` 是数字主键，`user.userId` 是字符串登录账号。下表以数字主键 7 为例。
+下表请求带 `Authorization: Bearer <token>`，成功响应仍为 `Result<T>`。登录返回的 `user.id` 是数字主键，`user.userId` 是字符串登录账号。下表以数字主键 7 为例。
 
 | 方法与路径 | 参数 | 成功响应的 data |
 | --- | --- | --- |
@@ -23,9 +23,26 @@
 
 - 不传条件时，返回当前用户可见、上传完成的最新 10 条。按上传时间和文件 ID 双倒序，页码从 1 开始，页大小 1 至 50。关键词长 1 至 100，匹配名称或描述，百分号和下划线按原文匹配。价格范围含两端。
 - 指定自己的 ownerId 可查看全部状态，并允许传 fileStatus。其他查询不能传 fileStatus。好友关系暂按任一方向存在记录判定。没有好友管理接口。
-- 数组每项包含 fileId、fileName、description、fileSize、fileStatus、permission、filePrice、ownerId、fileView、fileDownload、createTime 和 updateTime。不会返回存储位置、哈希或原始字节。
+- 数组每项包含 fileId、fileName、description、fileSize、fileStatus、permission、filePrice、ownerId、fileView、fileDownload、createTime、updateTime 和 playable。不会返回存储位置、哈希或原始字节。
 - 只有所有者可以编辑已完成文件，或删除任意状态的本人文件。删除保留快照，异步清理实际文件。相同内容可重传并生成新 ID。已存在的交易、评论（含逻辑删除）、标签关联会阻止删除。
 - 格式或校验失败为 400，认证失败为 401，非所有者操作为 403，文件不存在为 404。重复内容、状态冲突和引用冲突为 409。JSON 写接口请求类型错误为 415。详见[文件设计](../design/file-system-design.md)第 7.3 至 7.6 节。
+
+## 播放与下载
+
+登录后向 `POST /api/file/playTicket` 或 `POST /api/file/downloadTicket` 发送 `{"fileId":42}`。成功时 data 包含 fileId、expiresAt（UTC）和 playUrl 或 downloadUrl。文件列表中的 playable 只表示已完成且容器格式在白名单内。
+
+| 用途 | 返回链接 | 条件 |
+| --- | --- | --- |
+| 视频播放 | `/api/file/play/42?ticket=…` | 所有者、已购者或当前可见用户均可播放，含付费视频。按存储键识别 MP4、M4V、WebM、OGV、OGG、MOV，实际解码能力取决于浏览器 |
+| 文件下载 | `/api/file/download/42?ticket=…` | 所有者和已购者可下载，其他用户仅限当前可见的免费文件。原始内容作为附件返回，使用当前文件名 |
+
+GET 直接使用返回链接。每次请求都验证票据的用途、文件和账号，重新检查文件状态、权限与物理内容。两种票据不能互换，也不能充当登录 JWT。格式不支持返回 400，凭证失效 401，权限不足 403，文件或内容不存在 404，上传未就绪 409。播放会提供完整视频字节，不能作为付费内容防复制措施。
+
+两条流均支持单段 Range。完整响应为 200，`Range: bytes=100-199` 等有效范围返回 206 和 Content-Range，越界返回 416 和 `bytes */总字节数`。不支持的多段及无法解析的请求按整文件处理。Web 层按 64 KiB 分块读取并关闭通道，传输期间不持有数据库事务，未增加播放和下载计数。
+
+`FilePlaybackService` 和 `FileDownloadService` 共享 `FileDelivery`、一期可见性 SQL、`FileAccessPolicy` 和 `FileStorageService`。后续只需提供实现 `FilePurchasePermission.hasPurchased(viewerId, fileId)` 的 Spring Bean，依据该用户与该文件的成功购买记录授权。缺少实现时按未购买处理。不会查询交易表来放行，也不创建订单。
+
+默认票据时长 `APP_FILE_ACCESS_TICKET_TTL=30m`。生产环境设置独立的 `APP_FILE_ACCESS_TICKET_SECRET`（至少 32 字节随机密钥）。本地留空时每次进程启动随机生成，重启使原链接失效。代理应透传 Range、禁用流缓存，日志应过滤 ticket 查询参数。请使用 HTTPS，避免向第三方分享临时链接。
 
 ## 服务复用与一致性
 

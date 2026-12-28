@@ -19,4 +19,5 @@ public class FileInfoResponse {
     long fileDownload;
     Instant createTime;
     Instant updateTime;
+    boolean playable;
 }

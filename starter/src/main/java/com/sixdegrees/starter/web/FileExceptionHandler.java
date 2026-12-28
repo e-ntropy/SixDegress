@@ -4,6 +4,8 @@ import com.sixdegrees.sdk.enums.ResultCode;
 import com.sixdegrees.sdk.exception.FileOperationException;
 import com.sixdegrees.sdk.result.Result;
 import com.sixdegrees.web.controller.FileController;
+import com.sixdegrees.web.controller.FileDownloadController;
+import com.sixdegrees.web.controller.FilePlaybackController;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.ConcurrencyFailureException;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -23,7 +26,7 @@ import java.util.Map;
 
 @Slf4j
 @Order(0)
-@RestControllerAdvice(assignableTypes = FileController.class)
+@RestControllerAdvice(assignableTypes = {FileController.class, FilePlaybackController.class, FileDownloadController.class})
 public class FileExceptionHandler {
     @ExceptionHandler(FileOperationException.class)
     public ResponseEntity<Result<?>> file(FileOperationException e) {
@@ -36,6 +39,11 @@ public class FileExceptionHandler {
         e.getFieldErrors().forEach(f -> fields.putIfAbsent(f.getField(),
                 f.isBindingFailure() ? "参数格式错误" : f.getDefaultMessage()));
         return ResponseEntity.badRequest().body(Result.error(ResultCode.BAD_REQUEST, "请求参数校验失败", fields));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Result<?>> path() {
+        return error(ResultCode.BAD_REQUEST, "参数格式错误");
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

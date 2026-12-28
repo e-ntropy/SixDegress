@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sixdegrees.sdk.request.FileDeleteRequest;
 import com.sixdegrees.sdk.request.FileEditRequest;
+import com.sixdegrees.sdk.request.FileTicketRequest;
 import com.sixdegrees.sdk.request.FileSearchRequest;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
@@ -24,6 +25,8 @@ public class FileJsonConfig implements WebMvcConfigurer {
             ObjectMapper strict = json.getObjectMapper().copy()
                     .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
                     .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+            ObjectMapper tickets = strict.copy().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+            json.registerObjectMappersForType(FileTicketRequest.class, map -> map.put(MediaType.APPLICATION_JSON, tickets));
             for (Class<?> type : new Class<?>[]{FileDeleteRequest.class, FileEditRequest.class, FileSearchRequest.class}) {
                 json.registerObjectMappersForType(type, map -> map.put(MediaType.APPLICATION_JSON, strict));
             }

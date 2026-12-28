@@ -15,7 +15,7 @@ starter ──▶ web ──▶ service ──▶ repository ──▶ mapper �
 - `repository` 封装对 Mapper 的操作，提供 Repository 接口和实现类
 - `sdk` 提供 DTO、请求/响应模型、服务接口、统一响应 `Result<T>` 和异常
 - `service` 实现用户注册、用户查询和 Spring Security `UserDetailsService`
-- `web` 通过 `AuthController`、`UserInfoController`、`FileController` 对外提供 REST 接口
+- `web` 通过 `AuthController`、`UserInfoController`、`FileController`、`FilePlaybackController`、`FileDownloadController` 对外提供 REST 接口
 - `starter` 负责启动、MySQL、Spring Security、JWT 和全局异常处理
 - 所有登录用户权限相同，不区分管理员和普通用户
 - 已引入 Lombok 简化实体、DTO、请求对象和构造器注入代码
@@ -451,4 +451,4 @@ SixDegress/
 - 不要使用仓库中的本地数据库默认密码
 - 使用 HTTPS；如有跨域前端，按实际域名配置 CORS 白名单
 - 当前 JWT 没有刷新、撤销或主动注销机制
-- 文件一期仅包含上传、搜索、编辑、删除。当前未实现播放、下载、交易、评论和标签管理。
+- 文件中心支持上传、搜索、编辑、删除、在线播放和原生下载。见[访问票据与部署](docs/file-mvp.md)。购买权限保留服务接口，交易、评论和标签管理尚未接入。

@@ -10,6 +10,7 @@ import org.springframework.util.unit.DataSize;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -47,13 +48,13 @@ public class LocalFileStorage implements FileStorageService {
     }
 
     private Path target(String key) throws IOException {
-        if (!key.matches("files/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}(\\.[a-z0-9]{1,32})?")) {
-            throw new IOException("非法存储标识");
+        if (key == null || !key.matches("files/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}(\\.[a-z0-9]{1,32})?")) {
+            throw new NoSuchFileException("非法存储标识");
         }
         Path path = root;
         for (String segment : key.split("/")) {
             path = path.resolve(segment);
-            if (Files.isSymbolicLink(path)) throw new IOException("不支持链接路径");
+            if (Files.isSymbolicLink(path)) throw new NoSuchFileException("不支持链接路径");
         }
         return path;
     }
@@ -117,6 +118,25 @@ public class LocalFileStorage implements FileStorageService {
         } catch (NoSuchFileException e) {
             if (!Files.isRegularFile(file)) throw e;
         }
+    }
+
+    private Path readable(String key) throws IOException {
+        Path file = target(key).normalize();
+        if (!file.startsWith(root) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+                || !file.toRealPath().startsWith(root)) {
+            throw new NoSuchFileException("文件内容不存在");
+        }
+        return file;
+    }
+
+    @Override
+    public void requireContent(String key) throws IOException {
+        readable(key);
+    }
+
+    @Override
+    public SeekableByteChannel open(String key) throws IOException {
+        return Files.newByteChannel(readable(key), StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
     }
 
     @Override

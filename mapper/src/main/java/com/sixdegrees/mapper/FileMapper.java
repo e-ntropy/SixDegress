@@ -47,6 +47,7 @@ public interface FileMapper {
     @Delete("DELETE FROM tb_file_basic WHERE file_id=#{id}")
     int deleteBasic(long id);
 
+    FileAccessRecord access(@Param("id") long id, @Param("viewerId") long viewerId);
     FileRecord details(@Param("id") long id);
     List<FileRecord> search(FileFilter filter);
 }

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sixdegrees.repository.file.FileRepository;
 import com.sixdegrees.sdk.service.AuthService;
+import com.sixdegrees.sdk.service.FilePurchasePermission;
+import org.springframework.mock.web.MockHttpServletResponse;
 import com.sixdegrees.sdk.service.UserLoginService;
 import com.sixdegrees.service.file.FileFinalizeService;
 import com.sixdegrees.service.file.FileStorageService;
@@ -23,6 +25,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,6 +46,7 @@ class FileApiIntegrationTest {
 
     // Hold queued tasks to exercise races deterministically, without sleeping.
     @MockBean(name = "fileExecutor") ThreadPoolTaskExecutor pool;
+    @MockBean FilePurchasePermission purchases;
     private long owner;
     private long other;
     private String token;
@@ -189,5 +193,124 @@ class FileApiIntegrationTest {
         call(remove(id), token, 200);
         worker.finish(id, key);
         assertThat(files.find(id)).isNull();
+    }
+
+    private long media(String name, String price) throws Exception {
+        byte[] bytes = {1, 2, 3, 4, 5, 6, 7, (byte) owner};
+        return call(multipart("/api/file/uploadFile")
+                .file(new MockMultipartFile("file", "ignored.bin", "application/octet-stream", bytes))
+                .param("userId", String.valueOf(owner)).param("fileName", name)
+                .param("permission", "0").param("filePrice", price), token, 200).get("fileId").asLong();
+    }
+
+    private String ticket(String mode, long id, String user, int expected) throws Exception {
+        JsonNode data = call(post("/api/file/" + mode + "Ticket").contentType("application/json")
+                .content("{\"fileId\":" + id + "}"), user, expected);
+        if (expected != 200) return null;
+        assertThat(data.get("fileId").asLong()).isEqualTo(id);
+        assertThat(data.hasNonNull("expiresAt")).isTrue();
+        assertThat(data.size()).isEqualTo(3);
+        return data.get(mode + "Url").asText();
+    }
+
+    private MockHttpServletResponse stream(String url, String range, int expected) throws Exception {
+        MockHttpServletRequestBuilder req = get(url);
+        if (range != null) req.header("Range", range);
+        return mvc.perform(req).andExpect(status().is(expected)).andReturn().getResponse();
+    }
+
+    @Test
+    void rangeAndIdentity() throws Exception {
+        call(get("/api/file/play/invalid"), null, 400);
+        call(post("/api/file/playTicket").contentType("application/json")
+                .content("{\"fileId\":1,\"userId\":4}"), token, 400);
+        long id = media("示例.MP4", "0");
+        ticket("play", id, second, 409);
+        finish(id);
+        for (String mode : new String[]{"play", "download"}) {
+            ticket(mode, id, null, 401);
+            String url = ticket(mode, id, second, 200);
+            String path = "/api/file/" + mode + "/" + id;
+            assertThat(url).startsWith(path + "?ticket=");
+            String key = url.substring(url.indexOf('=') + 1);
+            call(search("{}"), "Bearer " + key, 401);
+            stream(path, null, 401);
+            stream(path + "?ticket=bad", null, 401);
+            stream(path + "?ticket=" + token.substring(7), null, 401);
+            stream(path + "0?ticket=" + key, null, 401);
+            stream(url.replace("/" + mode + "/", mode.equals("play") ? "/download/" : "/play/"), null, 401);
+            MockHttpServletResponse full = stream(url, null, 200);
+            assertThat(full.getContentType()).isEqualTo(mode.equals("play") ? "video/mp4" : "application/octet-stream");
+            assertThat(full.getHeader("Accept-Ranges")).isEqualTo("bytes");
+            assertThat(full.getHeader("Content-Disposition")).startsWith(mode.equals("play") ? "inline" : "attachment")
+                    .contains("filename*=UTF-8''%E7%A4%BA%E4%BE%8B.MP4");
+            assertThat(full.getContentAsByteArray()).hasSize(8);
+            MockHttpServletResponse partial = stream(url, "bytes=1-3", 206);
+            assertThat(partial.getHeader("Content-Range")).isEqualTo("bytes 1-3/8");
+            assertThat(partial.getContentAsByteArray()).containsExactly(2, 3, 4);
+            for (String range : new String[]{"bytes=-2", "bytes=6-", "bytes=6-99"}) {
+                assertThat(stream(url, range, 206).getContentAsByteArray()).containsExactly(7, (byte) owner);
+            }
+            for (String range : new String[]{"bytes=8-", "bytes=4-2", "bytes=-0"}) {
+                assertThat(stream(url, range, 416).getHeader("Content-Range")).isEqualTo("bytes */8");
+            }
+            stream(url, "bytes=1-2,4-6", 200);
+            stream(url, "bytes=xyz", 200);
+        }
+        String play = ticket("play", id, second, 200);
+        String download = ticket("download", id, second, 200);
+        db.update("UPDATE tb_user_login SET deleted=0 WHERE id=?", other);
+        stream(play, null, 401);
+        stream(download, null, 401);
+    }
+
+    @Test
+    void recheckVisibilityPriceAndPurchaseOnEveryRequest() throws Exception {
+        long id = media("movie.webm", "0");
+        finish(id);
+        String old = ticket("download", id, second, 200);
+        db.update("UPDATE tb_file_info SET file_price=3 WHERE file_id=?", id);
+        stream(old, "bytes=1-", 403);
+        ticket("download", id, second, 403);
+        stream(ticket("download", id, token, 200), null, 200);
+        String play = ticket("play", id, second, 200);
+        assertThat(stream(play, null, 200).getContentType()).isEqualTo("video/webm");
+        db.update("UPDATE tb_file_info SET permission=2 WHERE file_id=?", id);
+        stream(play, "bytes=1-", 403);
+        ticket("play", id, second, 403);
+        when(purchases.hasPurchased(other, id)).thenReturn(true);
+        stream(play, "bytes=1-", 206);
+        String download = ticket("download", id, second, 200);
+        stream(download, null, 200);
+        call(remove(id), token, 200);
+        stream(download, null, 404);
+        stream(play, null, 404);
+    }
+
+    @Test
+    void friendRemovalRevokesBothStreams() throws Exception {
+        long id = media("recording.m4v", "0");
+        finish(id);
+        db.update("UPDATE tb_file_info SET permission=1 WHERE file_id=?", id);
+        ticket("play", id, second, 403);
+        db.update("INSERT INTO tb_user_friend(user_id,friend_id) VALUES (?,?)", owner, other);
+        String play = ticket("play", id, second, 200);
+        String download = ticket("download", id, second, 200);
+        db.update("DELETE FROM tb_user_friend WHERE user_id=? AND friend_id=?", owner, other);
+        stream(play, null, 403);
+        stream(download, null, 403);
+    }
+
+    @Test
+    void downloadAnyFileButNeverTrustEditedExtension() throws Exception {
+        long id = media("资料.pdf", "0");
+        finish(id);
+        db.update("UPDATE tb_file_info SET file_name='movie.mp4' WHERE file_id=?", id);
+        ticket("play", id, second, 400);
+        String download = ticket("download", id, second, 200);
+        stream(download, null, 200);
+        storage.remove(files.find(id).getFileUrl());
+        stream(download, null, 404);
+        ticket("download", id, token, 404);
     }
 }

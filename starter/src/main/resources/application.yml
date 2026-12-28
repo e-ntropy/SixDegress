@@ -27,6 +27,8 @@ mybatis-plus:
 
 app:
   file:
+    access-ticket-secret: ${APP_FILE_ACCESS_TICKET_SECRET:}
+    access-ticket-ttl: ${APP_FILE_ACCESS_TICKET_TTL:30m}
     storage-dir: ${APP_FILE_STORAGE_DIR:file-data}
     max-size: ${APP_FILE_MAX_SIZE:200MB}
     stale-upload-timeout: ${APP_FILE_STALE_TIMEOUT:10m}

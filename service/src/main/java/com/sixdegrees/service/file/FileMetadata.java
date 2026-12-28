@@ -1,5 +1,6 @@
 package com.sixdegrees.service.file;
 
+import com.sixdegrees.entity.file.FileBasic;
 import com.sixdegrees.entity.file.FileInfo;
 import com.sixdegrees.entity.file.FileRecord;
 import com.sixdegrees.sdk.request.FileMetadataRequest;
@@ -22,6 +23,8 @@ final class FileMetadata {
         return new FileInfoResponse(row.getFileId(), row.getFileName(), row.getDescription(),
                 row.getFileSize(), row.getFileStatus(), row.getPermission(), row.getFilePrice(),
                 row.getOwnerId(), row.getFileView(), row.getFileDownload(),
-                row.getCreateTime(), row.getUpdateTime());
+                row.getCreateTime(), row.getUpdateTime(),
+                row.getFileStatus() == FileBasic.READY
+                        && VideoFormat.contentType(row.getStorageKey()) != null);
     }
 }

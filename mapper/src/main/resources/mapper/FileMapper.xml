@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.sixdegrees.mapper.FileMapper">
-    <sql id="metadata">
-        SELECT b.file_id, b.file_size, b.file_status, b.create_time,
+    <sql id="fields">
+        b.file_id, b.file_url AS storage_key, b.file_size, b.file_status, b.create_time,
                i.file_name, i.description, i.owner_id, i.permission, i.file_price,
                i.file_view, i.file_download, i.update_time
+    </sql>
+
+    <sql id="metadata">
+        SELECT <include refid="fields"/>
         FROM tb_file_basic b JOIN tb_file_info i ON i.file_id = b.file_id
     </sql>
 
@@ -24,6 +28,13 @@
             ))
         )
     </sql>
+
+    <select id="access" resultType="com.sixdegrees.entity.file.FileAccessRecord">
+        SELECT <include refid="fields"/>,
+               CASE WHEN <include refid="visible"/> THEN 1 ELSE 0 END AS visible
+        FROM tb_file_basic b JOIN tb_file_info i ON i.file_id = b.file_id
+        WHERE b.file_id = #{id}
+    </select>
 
     <select id="search" resultType="com.sixdegrees.entity.file.FileRecord">
         <include refid="metadata"/>

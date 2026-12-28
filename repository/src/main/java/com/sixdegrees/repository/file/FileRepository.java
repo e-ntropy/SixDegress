@@ -9,6 +9,7 @@ public interface FileRepository {
     FileBasic find(long id);
     FileBasic findHash(String hash);
     FileBasic lock(long id);
+    FileAccessRecord access(long id, long viewerId);
     FileRecord details(long id);
     List<FileRecord> search(FileFilter filter);
     List<FileBasic> stale(Instant before);

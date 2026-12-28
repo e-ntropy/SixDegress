@@ -1,6 +1,6 @@
 # Six Degrees 接口文档
 
-本文档根据当前仓库代码整理，覆盖后端已经实现的全部业务接口，包括认证、用户信息和[文件管理一期](file-mvp.md)。
+本文档根据当前仓库代码整理，覆盖后端已经实现的全部业务接口，包括认证、用户信息和[文件管理、播放与下载](file-mvp.md)。
 
 - 技术栈：Java 8 / Spring Boot 2.7.18 / Spring Security + JWT
 - 默认服务地址：`http://localhost:8080`
@@ -25,6 +25,8 @@
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
+| `APP_FILE_ACCESS_TICKET_TTL` | 30m | 播放和下载票据的有效期 |
+| `APP_FILE_ACCESS_TICKET_SECRET` | 启动时随机 | 独立于登录令牌的签名密钥，生产环境需配置至少 32 字节的随机密钥 |
 | `APP_JWT_SECRET` | 本地开发默认密钥 | JWT 签名密钥，至少 32 字节，生产环境必须覆盖 |
 | `APP_UPLOAD_DIR` | `uploads` | 上传图片的本地保存目录 |
 
@@ -97,7 +99,7 @@ Authorization: Bearer <token>
 - 服务端无状态，不保存 Session、不使用 Cookie；没有 Refresh Token、Token 撤销或注销接口。
 - 用户权限相同，不存在 `ADMIN` / `USER` 角色区分。
 - 查询用户时会过滤 `deleted = 1`，被逻辑删除的账号不能登录。
-- 注册和登录接口公开，其余业务接口都需要登录。
+- 注册和登录接口公开。播放和下载的 GET 请求凭对应访问票据授权，其余业务接口使用登录 JWT。
 
 访问权限矩阵：
 
@@ -110,6 +112,8 @@ Authorization: Bearer <token>
 | `POST /api/user-info/changeLoginPassword` | 401 | 允许（仅本人） |
 | `POST /api/user-info/editUserInfo` | 401 | 允许（仅本人） |
 | `POST /api/user-info/editUserProfile` | 401 | 允许（仅本人） |
+| 文件管理与票据申请 | 401 | 按文件权限校验 |
+| 播放、下载 GET | 需对应票据 | 需对应票据 |
 | `GET /uploads/**` | 允许 | 允许 |
 
 > 表中“允许”表示接口本身不额外限制账号状态；若账号已被逻辑删除，相关接口可能因查不到有效用户而返回 `401` 或 `400`。
@@ -137,6 +141,10 @@ Authorization: Bearer <token>
 | `POST` | `/api/file/searchFile` | 需登录 | JSON 可空 | 可见范围内分页检索 |
 | `POST` | `/api/file/editFileInfo` | 所有者 | JSON | 全量修改已完成文件的元数据 |
 | `DELETE` | `/api/file/deleteFile` | 所有者 | JSON | 留存快照后删除 |
+| `POST` | `/api/file/playTicket` | 需登录 | JSON | 申请播放链接 |
+| `POST` | `/api/file/downloadTicket` | 需登录 | JSON | 申请下载链接 |
+| `GET` | `/api/file/play/{fileId}` | 播放票据 | ticket 查询参数 | 视频流，支持单段 Range |
+| `GET` | `/api/file/download/{fileId}` | 下载票据 | ticket 查询参数 | 附件流，支持单段 Range |
 | `GET` | `/uploads/**` | 公开 | - | 访问已上传的图片等静态文件 |
 
 ## 4. 认证接口
@@ -690,7 +698,7 @@ Query 参数：
 
 ### 5.5 文件管理
 
-四个文件接口的参数、权限、返回值和部署说明见 [文件管理一期](file-mvp.md)。
+文件接口的参数、权限、返回值和部署说明见 [文件管理、播放与下载](file-mvp.md)。
 
 ## 6. 静态资源访问
 
